@@ -7,6 +7,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Auto-compaction no longer pops the todo overlay back up after a settled turn. `session_compact` now refreshes the overlay without clearing the completed-task hide state, so tasks hidden at `agent_start` stay hidden until the next turn (e.g. blackhole's deferred settled-run compaction previously re-revealed them with no following `agent_start`).
+
 ## [2.11.0] - 2026-09-21
 
 ## [2.10.1] - 2026-09-13

@@ -171,14 +171,22 @@ export default function (pi: ExtensionAPI, importOverlay: TodoOverlayImporter = 
 
 	// Re-key a session's slot from its branch, then refresh the overlay only when
 	// the refreshed session IS the foreground. Shared by session_compact and
-	// session_tree (verbatim-identical pre-extraction). A stale ctx (auto-compaction
-	// races session disposal: pi-core invalidates the runner while still emitting the
-	// event, so `ctx` may be a dead proxy whose getters throw) keeps current state —
-	// the replacement session's session_start replays it. Other errors are real replay
-	// bugs and must propagate. The render is sid-gated so a child never refreshes the
-	// foreground overlay.
+	// session_tree. A stale ctx (auto-compaction races session disposal: pi-core
+	// invalidates the runner while still emitting the event, so `ctx` may be a dead
+	// proxy whose getters throw) keeps current state — the replacement session's
+	// session_start replays it. Other errors are real replay bugs and must
+	// propagate. The render is sid-gated so a child never refreshes the foreground
+	// overlay.
+	//
+	// Compaction (session_compact) must NOT reset completed-task display state:
+	// the completed tasks hidden at the start of this turn stay hidden, otherwise
+	// an auto-compaction after the turn settles pops the todo overlay back up — and
+	// with no subsequent agent_start to re-hide them, it stays visible until the
+	// next prompt. session_tree resets because navigating to another branch may
+	// legitimately bring back completed tasks that need to be shown once.
 	const replayAndRefresh = async (
 		ctx: Parameters<typeof sid>[0] & Parameters<typeof replayFromBranch>[0],
+		resetCompletedDisplayState = true,
 	): Promise<void> => {
 		let isForeground = false;
 		try {
@@ -188,7 +196,7 @@ export default function (pi: ExtensionAPI, importOverlay: TodoOverlayImporter = 
 		} catch (e) {
 			if (!isStaleCtxError(e)) throw e;
 		}
-		if (isForeground) await updateTodoOverlay(true);
+		if (isForeground) await updateTodoOverlay(resetCompletedDisplayState);
 	};
 
 	pi.on("session_start", async (_event, ctx) => {
@@ -217,7 +225,7 @@ export default function (pi: ExtensionAPI, importOverlay: TodoOverlayImporter = 
 	});
 
 	pi.on("session_compact", async (_event, ctx) => {
-		await replayAndRefresh(ctx);
+		await replayAndRefresh(ctx, false);
 	});
 
 	pi.on("session_tree", async (_event, ctx) => {
